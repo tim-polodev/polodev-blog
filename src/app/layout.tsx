@@ -1,9 +1,11 @@
 import type {Metadata} from "next";
+import {Suspense} from "react";
 import {Geist, Geist_Mono} from "next/font/google";
 import "./globals.css";
 import "prismjs/themes/prism-tomorrow.css";
 import {GoogleTagManager} from '@next/third-parties/google';
 import {ThemeProvider} from "@/components/ThemeProvider";
+import {BlogTracker} from "@/components/BlogTracker";
 
 const geistSans = Geist({
     variable: "--font-geist-sans",
@@ -33,6 +35,9 @@ export default function RootLayout({
         <ThemeProvider>
             {children}
         </ThemeProvider>
+        <Suspense fallback={null}>
+            <BlogTracker/>
+        </Suspense>
         {process.env.NEXT_PUBLIC_GTM_ID && (
             <GoogleTagManager gtmId={process.env.NEXT_PUBLIC_GTM_ID}/>
         )}

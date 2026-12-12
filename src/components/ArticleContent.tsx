@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from "rehype-raw";
 import rehypePrism from 'rehype-prism-plus';
@@ -6,6 +6,7 @@ import ReactMarkdown, {Components, ExtraProps} from 'react-markdown';
 import {CustomNavbar} from "@/components/CustomNavbar";
 import {Article} from "@/services/cmsApi";
 import {formatDate, slugify} from "@/utils";
+import {trackCodeCopy} from "@/lib/tracker";
 import Image from "next/image";
 import {TableOfContents, TOCEntry} from "@/components/TableOfContents";
 import {unified, Plugin} from 'unified';
@@ -36,7 +37,12 @@ const extractHeadings: Plugin<[], Root> = () => (tree: Root, file: VFile) => {
     file.data.toc = toc;
 };
 
-const CodeBlock = ({children, className, ...props}: React.HTMLAttributes<HTMLElement> & ExtraProps) => {
+const CodeBlock = ({
+    children,
+    className,
+    articleId,
+    ...props
+}: React.HTMLAttributes<HTMLElement> & ExtraProps & { articleId?: string }) => {
     const [copied, setCopied] = useState(false);
 
     const getCodeText = (nodes: React.ReactNode): string => {
@@ -54,6 +60,7 @@ const CodeBlock = ({children, className, ...props}: React.HTMLAttributes<HTMLEle
 
     const handleCopy = async () => {
         await navigator.clipboard.writeText(code);
+        trackCodeCopy(articleId, match?.[1] || 'plain', code ? code.split('\n').length : 1);
         setCopied(true);
         setTimeout(() => setCopied(false), 1000);
     };
@@ -105,16 +112,15 @@ const PreBlock = ({children, ...props}: React.HTMLAttributes<HTMLPreElement> & E
     );
 };
 
-const components: Components = {
-    code: CodeBlock,
-    pre: PreBlock,
-};
-
-
 export const ArticleContent = ({article}: { article: Article }) => {
     const [markdownContent, setMarkdownContent] = useState("");
     const [toc, setToc] = useState<TOCEntry[]>([]);
     const AUTHOR_NAME = 'Polodev';
+
+    const markdownComponents = useMemo<Components>(() => ({
+        code: (codeProps) => <CodeBlock {...codeProps} articleId={article.documentId}/>,
+        pre: PreBlock,
+    }), [article.documentId]);
 
     useEffect(() => {
         if (article.MDContent) {
@@ -161,7 +167,7 @@ export const ArticleContent = ({article}: { article: Article }) => {
                     <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
                         rehypePlugins={[rehypeRaw, rehypeSlug, [rehypePrism, {ignoreMissing: true}]]}
-                        components={components}
+                        components={markdownComponents}
                     >
                         {markdownContent}
                     </ReactMarkdown>
