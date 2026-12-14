@@ -14,10 +14,12 @@ export interface TrackerEventPayload {
     viewport_width?: number;
     duration_ms?: number;
     max_scroll_pct?: number;
+    admin_token?: string;
     meta?: Record<string, unknown>;
 }
 
 const SESSION_KEY = "pd_sid";
+const ADMIN_TOKEN_KEY = "pd_admin_token";
 
 function getEndpoint(): string {
     return process.env.NEXT_PUBLIC_TRACKER_ENDPOINT || "/api/t/v1/collect";
@@ -37,6 +39,38 @@ export function getSessionId(): string {
         return sid;
     } catch {
         return "";
+    }
+}
+
+export function getAdminToken(): string | undefined {
+    if (typeof window === "undefined") return undefined;
+    try {
+        const tok = window.localStorage.getItem(ADMIN_TOKEN_KEY)?.trim();
+        return tok || undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+export function syncAdminTokenFromUrl(): void {
+    if (typeof window === "undefined") return;
+    try {
+        const url = new URL(window.location.href);
+        const param = url.searchParams.get("pd_admin");
+        if (param === null) return;
+
+        const trimmed = param.trim();
+        if (trimmed === "off" || trimmed === "0" || trimmed === "false" || trimmed === "") {
+            window.localStorage.removeItem(ADMIN_TOKEN_KEY);
+        } else if (trimmed.length <= 128) {
+            window.localStorage.setItem(ADMIN_TOKEN_KEY, trimmed);
+        }
+
+        url.searchParams.delete("pd_admin");
+        const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+        window.history.replaceState({}, "", cleanUrl);
+    } catch {
+        // Fail-silent if storage or history API is restricted.
     }
 }
 
@@ -86,6 +120,7 @@ export function trackPageview(pathname: string, search?: string): void {
             utm_medium: params.get("utm_medium") || undefined,
             utm_campaign: params.get("utm_campaign") || undefined,
             viewport_width: typeof window !== "undefined" ? window.innerWidth : undefined,
+            admin_token: getAdminToken(),
         },
     ]);
 }
@@ -103,6 +138,7 @@ export function trackEngagement(pathname: string, durationMs: number, maxScrollP
             session_id: sessionId,
             duration_ms: Math.min(Math.max(0, Math.round(durationMs)), 3600000),
             max_scroll_pct: Math.min(Math.max(0, Math.round(maxScrollPct)), 100),
+            admin_token: getAdminToken(),
         },
     ]);
 }
@@ -119,6 +155,7 @@ export function trackCodeCopy(articleId: string | undefined, language: string, l
             path: pathname,
             article_id: articleId || extractArticleId(pathname),
             session_id: sessionId,
+            admin_token: getAdminToken(),
             meta: {
                 language: language || "plain",
                 lines: Math.max(1, lines),

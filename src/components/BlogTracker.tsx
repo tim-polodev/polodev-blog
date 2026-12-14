@@ -2,7 +2,7 @@
 
 import {useEffect, useRef} from "react";
 import {usePathname, useSearchParams} from "next/navigation";
-import {trackEngagement, trackPageview} from "@/lib/tracker";
+import {syncAdminTokenFromUrl, trackEngagement, trackPageview} from "@/lib/tracker";
 
 function computeScrollPct(): number {
     const docEl = document.documentElement;
@@ -38,6 +38,7 @@ export function BlogTracker() {
     const currentPathRef = useRef<string>(pathname);
 
     useEffect(() => {
+        syncAdminTokenFromUrl();
         const pageKey = `${pathname}?${search}`;
         const now = Date.now();
 
